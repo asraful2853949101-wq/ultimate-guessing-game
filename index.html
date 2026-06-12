@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ultimate Guessing Game - Play & Win</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;600;700;900&display=swap');
+
+        :root {
+            --theme-primary: #06b6d4;
+            --theme-glow: rgba(6,182,212,0.35);
+            --theme-bg-card: #0f172a;
+            --theme-border: rgba(6,182,212,0.3);
+        }
+
+        html, body {
+            overscroll-behavior-y: contain;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            background: #060d1a;
+        }
+
+        /* ── Animated star background ── */
+        body::before {
+            content: '';
+            position: fixed; inset: 0; z-index: 0;
+            background:
+                radial-gradient(ellipse at 20% 20%, rgba(6,182,212,0.07) 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 80%, rgba(139,92,246,0.07) 0%, transparent 60%);
+            pointer-events: none;
+        }
+
+        .hidden { display: none !important; }
+
+        /* ── Splash ── */
+        .fade-out { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transition: opacity 0.9s ease-out, visibility 0.9s ease-out !important; }
+
+        /* ── Neon pulse on title ── */
+        @keyframes neonPulse {
+            0%, 100% { text-shadow: 0 0 8px var(--theme-primary), 0 0 20px var(--theme-glow); }
+            50%       { text-shadow: 0 0 16px var(--theme-primary), 0 0 40px var(--theme-glow), 0 0 60px var(--theme-glow); }
+        }
+        .neon-title { animation: neonPulse 2.5s ease-in-out infinite; }
+
+        /* ── Floating dots background particles ── */
+        @keyframes floatUp { 0% { transform: translateY(0) scale(1); opacity: 0.5; } 100% { transform: translateY(-120px) scale(0.3); opacity: 0; } }
+        .particle { position: fixed; border-radius: 50%; pointer-events: none; animation: floatUp linear infinite; z-index: 0; }
+
+        /* ── Message display ── */
+        @keyframes msgSlideIn {
+            0%   { transform: translateY(12px) scale(0.94); opacity: 0; }
+            60%  { transform: translateY(-3px) scale(1.02); opacity: 1; }
+            100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+        @keyframes shimmer {
+            0%   { background-position: -200% center; }
+            100% { background-position: 200% center; }
+        }
+        .msg-animate { animation: msgSlideIn 0.35s cubic-bezier(.22,1,.36,1) forwards; }
+        .msg-shimmer {
+            background: linear-gradient(90deg, #facc15 0%, #fff 40%, #facc15 60%, #f97316 100%);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shimmer 1.8s linear infinite;
+        }
+
+        /* ── Hint message wiggle (more attention-grabbing) ── */
+        @keyframes msgWiggle {
+            0%   { transform: translateY(10px) scale(0.92); opacity: 0; }
+            25%  { transform: translateX(-7px) translateY(0) scale(1.06); opacity: 1; }
+            40%  { transform: translateX(6px) scale(1.05); }
+            55%  { transform: translateX(-4px) scale(1.03); }
+            70%  { transform: translateX(3px) scale(1.01); }
+            85%  { transform: translateX(-1px) scale(1); }
+            100% { transform: translateX(0) scale(1); opacity: 1; }
+        }
+        .msg-wiggle { animation: msgWiggle 0.55s cubic-bezier(.36,.07,.19,.97) forwards, shimmer 1.8s linear infinite; }
+
+        /* ── Win Streak badge ── */
+        @keyframes streakPulse {
+            0%,100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(249,115,22,0.5); }
+            50%      { transform: scale(1.06); box-shadow: 0 0 0 6px rgba(249,115,22,0); }
+        }
+        .streak-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: linear-gradient(135deg,#f97316,#dc2626);
+            color: #fff; font-weight: 900; font-size: 10px;
+            padding: 3px 8px; border-radius: 99px;
+            animation: streakPulse 1.4s ease-in-out infinite;
+        }
+
+        /* ── Keyboard buttons ── */
+        .key-btn {
+            background: linear-gradient(145deg, #1e2d45, #152033);
+            border: 1px solid rgba(6,182,212,0.2);
+            color: #e2e8f0;
+            font-weight: 800;
+            font-size: 1.2rem;
+            border-radius: 12px;
+            padding: 14px 0;
+            transition: all 0.12s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+            cursor: pointer;
+        }
+        .key-btn:active {
+            transform: scale(0.91) translateY(2px);
+            background: linear-gradient(145deg, #0e7490, #0891b2);
+            border-color: var(--theme-primary);
+            box-shadow: 0 0 14px var(--theme-glow);
+            color: #fff;
+        }
+        .key-clear {
+            background: linear-gradient(145deg, #7f1d1d, #991b1b) !important;
+            border-color: rgba(239,68,68,0.4) !important;
+        }
+        .key-clear:active { background: linear-gradient(145deg, #dc2626, #ef4444) !important; }
+
+        /* ── Submit button ── */
+        .submit-btn {
+            background: linear-gradient(135deg, #06b6d4 0%, #0891b2 50%, #7c3aed 100%);
+            background-size: 200% 200%;
+            animation: gradientShift 3s ease infinite;
+            border: none;
+            color: #fff;
+            font-weight: 900;
+            font-size: 1rem;
+            letter-spacing: 0.05em;
+            border-radius: 14px;
+            padding: 14px;
+            width: 100%;
+            cursor: pointer;
+            box-shadow: 0 4px 20px rgba(6,182,212,0.4);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        @keyframes gradientShift {
+            0%   { background-position: 0% 50%; }
+            50%  { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .submit-btn:active { transform: scale(0.96); box-shadow: 0 2px 10px rgba(6,182,212,0.3); }
+        .submit-btn:disabled { opacity: 0.45; cursor: not-allowed; animation: none; }
+
+        /* ── Card ── */
+        .game-card {
+            background: linear-gradient(160deg, #0d1b2e 0%, #0a1628 100%);
+            border: 1px solid rgba(6,182,212,0.18);
+            box-shadow: 0 0 40px rgba(6,182,212,0.06), 0 20px 60px rgba(0,0,0,0.5);
+            border-radius: 24px;
+        }
+
+        /* ── Input field ── */
+        .guess-input {
+            background: linear-gradient(135deg, #07111f, #0a192f);
+            border: 2px solid rgba(6,182,212,0.3);
+            color: var(--theme-primary);
+            font-size: 2rem;
+            font-weight: 900;
+            text-align: center;
+            border-radius: 14px;
+            padding: 12px;
+            width: 100%;
+            outline: none;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 0.12em;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.4), 0 0 0 0px var(--theme-glow);
+            transition: border-color 0.2s, box-shadow 0.2s;
+            caret-color: transparent;
+        }
+        .guess-input:focus { border-color: var(--theme-primary); box-shadow: inset 0 2px 10px rgba(0,0,0,0.4), 0 0 12px var(--theme-glow); }
+
+        /* ── Level/attempts bar ── */
+        .info-bar {
+            background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(139,92,246,0.08));
+            border: 1px solid rgba(6,182,212,0.15);
+            border-radius: 12px;
+            padding: 10px 14px;
+        }
+
+        /* ── Auth section ── */
+        .auth-card {
+            background: rgba(7,17,31,0.8);
+            border: 1px solid rgba(6,182,212,0.15);
+            border-radius: 16px;
+            padding: 16px;
+        }
+        .auth-input {
+            width: 100%; padding: 10px 14px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(6,182,212,0.2);
+            border-radius: 10px; color: #e2e8f0;
+            font-size: 0.875rem; outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .auth-input:focus { border-color: var(--theme-primary); box-shadow: 0 0 8px var(--theme-glow); }
+
+        /* ── Level select ── */
+        .level-select {
+            width: 100%; padding: 10px 14px;
+            background: rgba(6,182,212,0.07);
+            border: 1px solid rgba(6,182,212,0.25);
+            border-radius: 12px; color: var(--theme-primary);
+            font-weight: 700; font-size: 0.8rem; cursor: pointer; outline: none;
+        }
+
+        /* ── Leaderboard ── */
+        .lb-row-gold   { background: rgba(250,204,21,0.07); }
+        .lb-row-silver { background: rgba(148,163,184,0.07); }
+        .lb-row-bronze { background: rgba(180,83,9,0.07); }
+        .lb-self       { background: rgba(6,182,212,0.12) !important; border-left: 2px solid var(--theme-primary); }
+
+        /* ── Top bar buttons ── */
+        .top-btn {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(6,182,212,0.2);
+            border-radius: 10px; color: #94a3b8;
+            padding: 8px 10px; cursor: pointer;
+            transition: all 0.15s; font-size: 0.8rem;
+        }
+        .top-btn:hover { background: rgba(6,182,212,0.1); border-color: var(--theme-primary); color: var(--theme-primary); }
+
+        /* ── Sidebar ── */
+        .sidebar-bg {
+            background: linear-gradient(180deg, #071120 0%, #060d1a 100%);
+            border-right: 1px solid rgba(6,182,212,0.15);
+        }
+
+        /* ── Hint text box ── */
+        .hint-box {
+            background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(139,92,246,0.05));
+            border: 1px solid rgba(6,182,212,0.18);
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #cbd5e1;
+        }
+
+        /* ── Message box fixed at bottom of guess area ── */
+        .msg-box {
+            min-height: 52px;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.25);
+            border-radius: 12px;
+            border: 1px solid rgba(250,204,21,0.12);
+            padding: 8px 12px;
+            margin-top: 8px;
+        }
+
+        /* ── Theme variants ── */
+        .theme-emerald { --theme-primary: #10b981; --theme-glow: rgba(16,185,129,0.35); --theme-border: rgba(16,185,129,0.3); }
+        .theme-purple  { --theme-primary: #8b5cf6; --theme-glow: rgba(139,92,246,0.35); --theme-border: rgba(139,92,246,0.3); }
+
+        /* ── Music button pulse when ON ── */
+        @keyframes musicPulse { 0%,100% { box-shadow: 0 0 0 0 var(--theme-glow); } 50% { box-shadow: 0 0 0 6px transparent; } }
+        .music-on { animation: musicPulse 1.5s ease-in-out infinite; border-color: var(--theme-primary) !important; color: var(--theme-primary) !important; }
+
+        /* ── Progress bar ── */
+        .prog-track { background: rgba(255,255,255,0.07); border-radius: 99px; height: 4px; overflow: hidden; }
+        .prog-fill   { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--theme-primary), #7c3aed); transition: width 0.4s ease; }
+
+        /* click ripple */
+        .btn-click-effect { transition: transform 0.1s ease, filter 0.1s ease; }
+        .btn-click-effect:active { transform: scale(0.95) !important; filter: brightness(0.85); }
+
+        /* ── Hacker Mode Button ── */
+        @keyframes hackerGlow {
+            0%,100% { box-shadow: 0 0 6px rgba(0,255,80,0.5), 0 0 12px rgba(0,255,80,0.2); border-color: rgba(0,255,80,0.6); }
+            50%      { box-shadow: 0 0 14px rgba(0,255,80,0.9), 0 0 28px rgba(0,255,80,0.4); border-color: #00ff50; }
+        }
+        @keyframes hackerPulseText {
+            0%,100% { text-shadow: 0 0 4px #00ff50; }
+            50%      { text-shadow: 0 0 12px #00ff50, 0 0 24px #00ff50; }
+        }
+        .hacker-btn {
+            background: rgba(0,20,5,0.85);
+            border: 1px solid rgba(0,255,80,0.35);
+            border-radius: 10px;
+            color: #00ff50;
+            padding: 8px 10px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.15s;
+            animation: hackerGlow 1.8s ease-in-out infinite;
+        }
+        .hacker-btn:hover { background: rgba(0,40,10,0.95); }
+
+        /* ── Secret Number Reveal Box ── */
+        .secret-reveal-box {
+            background: linear-gradient(135deg, rgba(0,15,5,0.95), rgba(0,30,10,0.9));
+            border: 1px solid rgba(0,255,80,0.35);
+            border-radius: 12px;
+            padding: 8px 14px;
+            font-family: 'Orbitron', monospace;
+            font-size: 0.7rem;
+            color: rgba(0,255,80,0.7);
+            letter-spacing: 0.08em;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+        .secret-reveal-number {
+            font-size: 1.6rem;
+            font-weight: 900;
+            color: #00ff50;
+            animation: hackerPulseText 1.5s ease-in-out infinite;
+            letter-spacing: 0.15em;
+        }
+        @keyframes matrixFade {
+            0%   { opacity: 0; transform: translateY(-6px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .secret-reveal-box { animation: matrixFade 0.3s ease forwards; }
+
+        /* splash glow ring */
+        @keyframes ringPulse { 0%,100% { box-shadow: 0 0 0 4px rgba(6,182,212,0.3); } 50% { box-shadow: 0 0 0 12px rgba(6,182,212,0.07); } }
+        .avatar-ring { animation: ringPulse 2s ease-in-out infinite; }
+
+        /* modal */
+        .modal-bg {
+            background: linear-gradient(160deg, #0a1628 0%, #060d1a 100%);
+            border: 1px solid rgba(6,182,212,0.18);
+            border-radius: 20px;
+        }
+
+        /* scrollbar */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: #07111f; }
+        ::-webkit-scrollbar-thumb { background: rgba(6,182,212,0.3); border-radius: 4px; }
+    </style>
+</head>
+<body class="text-white min-h-screen flex flex-col items-center justify-start p-3 relative overflow-x-hidden">
+
+<!-- Particles -->
+<div id="particles-container"></div>
+
+<!-- ══ SPLASH SCREEN ══ -->
+<div id="splash-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center" style="background:linear-gradient(160deg,#060d1a,#071929);">
+    <div class="mb-4 relative">
+        <img src="profile.jpg" alt="Md Ariful Islam" class="w-32 h-32 rounded-full mx-auto border-4 object-cover shadow-2xl avatar-ring" style="border-color:var(--theme-primary)">
+    </div>
+    <h2 class="text-3xl font-black text-white tracking-wide mb-2" style="font-family:'Orbitron',monospace;">Md Ariful Islam</h2>
+    <p id="splash-role-text" class="text-sm font-bold uppercase tracking-widest px-5 py-1.5 rounded-full inline-block" style="color:var(--theme-primary);border:1px solid var(--theme-border);background:rgba(6,182,212,0.08);">ডেভলপার এবং ডিজাইনার</p>
+    <p class="text-slate-500 text-xs mt-4 tracking-widest">LOADING GAME...</p>
+</div>
+
+<script>
+    window.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+            const splash = document.getElementById('splash-screen');
+            if (splash) { splash.classList.add('fade-out'); setTimeout(() => { splash.style.display='none'; }, 900); }
+        }, 2200);
+        // Particles
+        const pc = document.getElementById('particles-container');
+        for(let i=0;i<18;i++){
+            const p=document.createElement('div'); p.className='particle';
+            const size=Math.random()*4+2;
+            p.style.cssText=`width:${size}px;height:${size}px;left:${Math.random()*100}%;bottom:${Math.random()*20}%;background:rgba(6,182,212,${Math.random()*0.3+0.1});animation-duration:${Math.random()*8+6}s;animation-delay:${Math.random()*6}s;`;
+            pc.appendChild(p);
+        }
+    });
+</script>
+
+<!-- ══ CUSTOM ALERT ══ -->
+<div id="custom-alert" class="fixed inset-0 bg-black/85 flex items-center justify-center p-4 z-50 hidden">
+    <div class="modal-bg p-6 max-w-sm w-full text-center shadow-2xl">
+        <div id="alert-icon-box" class="text-4xl mb-3" style="color:var(--theme-primary)"><i class="fas fa-info-circle"></i></div>
+        <p id="alert-message" class="text-sm font-bold text-slate-100 mb-5 leading-relaxed"></p>
+        <button id="alert-close-btn" class="submit-btn py-2.5 text-sm btn-click-effect">ঠিক আছে</button>
+    </div>
+</div>
+
+<!-- ══ TOP BAR ══ -->
+<div class="w-full max-w-md flex justify-between items-center mb-3 z-20">
+    <div class="flex items-center gap-2">
+        <button id="menu-btn" class="top-btn btn-click-effect"><i class="fas fa-bars text-base"></i></button>
+        <button id="hacker-mode-btn" class="hacker-btn hidden" title="Hacker Mode"><i class="fas fa-user-secret"></i></button>
+    </div>
+    <div class="flex items-center gap-2">
+        <!-- Music toggle -->
+        <button id="music-btn" class="top-btn btn-click-effect" title="Background Music"><i class="fas fa-music text-sm"></i></button>
+        <!-- Theme picker -->
+        <div class="relative">
+            <button id="theme-menu-btn" class="top-btn btn-click-effect"><i class="fas fa-palette text-sm"></i></button>
+            <div id="theme-dropdown" class="absolute right-0 mt-2 w-36 hidden shadow-2xl z-50" style="background:#07111f;border:1px solid rgba(6,182,212,0.2);border-radius:14px;padding:8px;">
+                <button data-theme="cyan"    class="w-full text-left px-3 py-1.5 rounded-lg text-xs font-bold text-cyan-400 flex items-center gap-2 hover:bg-white/5"><i class="fas fa-circle text-cyan-400 text-[8px]"></i> Cyan</button>
+                <button data-theme="emerald" class="w-full text-left px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-400 flex items-center gap-2 hover:bg-white/5"><i class="fas fa-circle text-emerald-400 text-[8px]"></i> Emerald</button>
+                <button data-theme="purple"  class="w-full text-left px-3 py-1.5 rounded-lg text-xs font-bold text-purple-400 flex items-center gap-2 hover:bg-white/5"><i class="fas fa-circle text-purple-400 text-[8px]"></i> Purple</button>
+            </div>
+        </div>
+        <button id="profile-dashboard-btn" class="hidden top-btn btn-click-effect text-xs font-bold px-3" style="color:var(--theme-primary)"><i class="fas fa-id-card mr-1"></i>Profile</button>
+        <!-- Language -->
+        <div class="flex gap-1 p-1 rounded-lg" style="background:rgba(255,255,255,0.04);border:1px solid rgba(6,182,212,0.15);">
+            <button id="lang-bn" class="px-3 py-1 rounded text-xs font-black text-slate-900 btn-click-effect" style="background:var(--theme-primary);">BN</button>
+            <button id="lang-en" class="px-3 py-1 rounded text-xs font-bold text-slate-400 btn-click-effect hover:text-white">EN</button>
+        </div>
+    </div>
+</div>
+
+<!-- ══ SIDEBAR ══ -->
+<div id="sidebar" class="sidebar-bg fixed top-0 left-0 h-full w-80 transform -translate-x-full transition-transform duration-300 ease-in-out z-30 flex flex-col justify-between p-5 shadow-2xl overflow-y-auto">
+    <div>
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-lg font-black" style="color:var(--theme-primary);font-family:'Orbitron',monospace;" id="menu-heading">ডেভলপার প্রোফাইল</h3>
+            <button id="close-menu-btn" class="text-slate-400 hover:text-white btn-click-effect text-xl"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="text-center mb-5">
+            <img src="profile.jpg" alt="Md Ariful Islam" class="w-20 h-20 rounded-full mx-auto border-2 object-cover mb-2 avatar-ring" style="border-color:var(--theme-primary);">
+            <h4 class="font-black text-lg text-white">Md Ariful Islam</h4>
+            <p id="sidebar-role-text" class="text-xs font-bold" style="color:var(--theme-primary)">ডেভলপার এবং ডিজাইনার</p>
+        </div>
+        <div class="mb-4">
+            <h5 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5"><i class="fas fa-user mr-1" style="color:var(--theme-primary)"></i><span id="title-about">ডেভেলপার সম্পর্কে</span></h5>
+            <p class="text-xs text-slate-300 p-3 rounded-xl text-justify leading-relaxed" style="background:rgba(255,255,255,0.04);border:1px solid rgba(6,182,212,0.1);" id="sidebar-about"></p>
+        </div>
+        <div class="mb-4">
+            <h5 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5"><i class="fas fa-bullseye mr-1" style="color:var(--theme-primary)"></i><span id="title-goal">ডেভেলপারের লক্ষ্য</span></h5>
+            <p class="text-xs text-slate-300 p-3 rounded-xl text-justify leading-relaxed" style="background:rgba(255,255,255,0.04);border:1px solid rgba(6,182,212,0.1);" id="sidebar-goal"></p>
+        </div>
+    </div>
+    <div class="space-y-3 pt-4" style="border-top:1px solid rgba(6,182,212,0.15);">
+        <div class="flex justify-center gap-5 text-2xl">
+            <a href="https://www.facebook.com/share/18JFVaciQs/" target="_blank" class="text-blue-500 hover:scale-110 transition-transform"><i class="fab fa-facebook"></i></a>
+            <a href="https://youtube.com/@next.gen.asraful?si=doK1b2iS8snJZDgy" target="_blank" class="text-red-500 hover:scale-110 transition-transform"><i class="fab fa-youtube"></i></a>
+        </div>
+        <a id="whatsapp-link" href="#" target="_blank" class="flex items-center justify-center gap-2 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition btn-click-effect" style="background:linear-gradient(135deg,#16a34a,#15803d);">
+            <i class="fab fa-whatsapp text-lg"></i><span id="feedback-text">ফিডব্যাক পাঠান</span>
+        </a>
+    </div>
+</div>
+<div id="overlay" class="fixed inset-0 bg-black/60 hidden z-20"></div>
+
+<!-- ══ PROFILE MODAL ══ -->
+<div id="profile-modal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/80 hidden">
+    <div class="modal-bg w-full max-w-md p-5 relative max-h-[90vh] overflow-y-auto">
+        <button id="close-profile-btn" class="absolute right-4 top-4 text-slate-400 hover:text-white text-lg btn-click-effect"><i class="fas fa-times"></i></button>
+        <div class="text-center mb-4">
+            <img id="modal-avatar" src="https://api.dicebear.com/7.x/bottts/svg?seed=default" class="w-20 h-20 rounded-full mx-auto bg-slate-900 object-cover p-1 mb-2 avatar-ring" style="border:2px solid var(--theme-primary);">
+            <h3 id="modal-username" class="text-lg font-black" style="color:var(--theme-primary);font-family:'Orbitron',monospace;">@username</h3>
+        </div>
+        <div class="rounded-xl p-3 mb-4" style="background:rgba(6,182,212,0.05);border:1px solid rgba(6,182,212,0.12);">
+            <h4 id="lbl-modal-rank-title" class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2 text-center"><i class="fas fa-trophy text-yellow-500 mr-1"></i>আপনার লিডারবোর্ড র‍্যাংক</h4>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+                <div class="p-2 rounded-lg" style="background:rgba(255,255,255,0.04);border:1px solid rgba(6,182,212,0.1);">Easy: <span id="stat-easy" class="text-green-400 font-black">N/A</span></div>
+                <div class="p-2 rounded-lg" style="background:rgba(255,255,255,0.04);border:1px solid rgba(6,182,212,0.1);">Normal: <span id="stat-normal" class="text-green-400 font-black">N/A</span></div>
+                <div class="p-2 rounded-lg" style="background:rgba(255,255,255,0.04);border:1px solid rgba(6,182,212,0.1);">Hard: <span id="stat-hard" class="text-green-400 font-black">N/A</span></div>
+                <div class="p-2 rounded-lg" style="background:rgba(255,255,255,0.04);border:1px solid rgba(6,182,212,0.1);">Extreme: <span id="stat-extreme" class="text-green-400 font-black">N/A</span></div>
+            </div>
+        </div>
+        <div style="border-top:1px solid rgba(6,182,212,0.12);padding-top:12px;">
+            <h4 id="lbl-upload-instruction-title" class="text-xs font-bold text-yellow-400 mb-2 uppercase tracking-wide"><i class="fas fa-camera mr-1"></i>নিজের আসল ছবি সেট করুন</h4>
+            <div class="p-3 rounded-xl text-[11px] text-slate-300 space-y-1 mb-3 leading-relaxed" style="background:rgba(255,255,255,0.03);border:1px solid rgba(6,182,212,0.08);">
+                <p id="ins-step-1" class="text-emerald-400 font-bold">১. নিচে ক্লিক করে সাইটে আপনার ছবি আপলোড করুন:</p>
+                <div class="my-1.5">
+                    <a href="https://imgbb.com/" target="_blank" class="inline-block text-white font-bold px-3 py-1 rounded text-[10px] transition btn-click-effect" style="background:linear-gradient(135deg,#1d4ed8,#1e40af);"><i class="fas fa-external-link-alt mr-1"></i>ImgBB ওয়েবসাইটে যান</a>
+                </div>
+                <p id="ins-step-2" class="text-amber-400">২. আপলোড শেষে ড্রপডাউন থেকে <span class="font-bold">"HTML full linked"</span> সিলেক্ট করে পুরো কোডটি কপি করে নিচের বক্সে পেস্ট করুন।</p>
+            </div>
+            <div class="flex gap-2">
+                <input type="text" id="custom-avatar-url" placeholder="কপি করা কোডটি এখানে পেস্ট করুন" class="auth-input flex-1 text-xs">
+                <button id="btn-save-avatar" class="submit-btn px-4 py-2 text-xs w-auto btn-click-effect rounded-xl">Save</button>
+            </div>
+        </div>
+        <div style="border-top:1px solid rgba(6,182,212,0.12);padding-top:12px;margin-top:12px;">
+            <button id="btn-logout" class="w-full text-sm text-red-400 font-bold py-2.5 rounded-xl btn-click-effect flex items-center justify-center gap-2" style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.25);"><i class="fas fa-sign-out-alt"></i> <span id="btn-logout-text">লগআউট</span></button>
+        </div>
+    </div>
+</div>
+
+<!-- ══ MAIN GAME CARD ══ -->
+<div id="game-card" class="game-card max-w-md w-full p-5 text-center relative z-10">
+
+    <!-- Title -->
+    <h1 id="game-main-title" class="text-2xl font-black mb-0.5 neon-title" style="font-family:'Orbitron',monospace;color:var(--theme-primary);">GUESSING GAME</h1>
+    <p class="text-slate-500 text-xs mb-4" id="game-sub">সঠিক সংখ্যাটি অনুমান করুন এবং গ্লোবাল লিডারবোর্ডে জায়গা নিন!</p>
+
+    <!-- Level Select -->
+    <div class="mb-4 text-left">
+        <label id="lbl-select-lvl" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">গেম লেভেল নির্বাচন করুন:</label>
+        <select id="level-select" class="level-select">
+            <option value="Easy">🟢  Easy (1–50) — Unlimited Turns</option>
+            <option value="Normal">🟡  Normal (1–100) — 10 Turns</option>
+            <option value="Hard">🔴  Hard (1–500) — Unlimited Turns</option>
+            <option value="Extreme">💀  Extreme (1–1000) — 10 Turns</option>
+        </select>
+    </div>
+
+    <!-- Auth Section -->
+    <div id="auth-section" class="mb-4 auth-card text-left">
+        <div class="flex gap-1 mb-4 p-1 rounded-xl" style="background:rgba(255,255,255,0.03);">
+            <button id="tab-login" class="flex-1 text-center py-1.5 rounded-lg text-xs font-black transition btn-click-effect" style="background:var(--theme-primary);color:#060d1a;">লগইন</button>
+            <button id="tab-register" class="flex-1 text-center py-1.5 rounded-lg text-xs font-bold text-slate-400 btn-click-effect transition">নিবন্ধন</button>
+        </div>
+        <div id="login-form" class="space-y-3">
+            <input type="text" id="login-username" placeholder="ইউনিক ইউজারনেম" class="auth-input font-mono" style="color:var(--theme-primary);">
+            <div class="relative">
+                <input type="password" id="login-password" placeholder="পাসওয়ার্ড" class="auth-input pr-10">
+                <button type="button" id="toggle-login-pass" class="absolute right-3 top-2.5 text-slate-400 transition z-10 p-1 hover:text-white"><i class="fas fa-eye text-sm"></i></button>
+            </div>
+            <button id="btn-action-login" class="submit-btn py-2.5 text-sm btn-click-effect">প্রবেশ করুন</button>
+        </div>
+        <div id="register-form" class="space-y-3 hidden">
+            <input type="text" id="reg-name" placeholder="আপনার সাধারণ নাম" class="auth-input">
+            <div class="relative">
+                <input type="text" id="reg-username" placeholder="ইউনিক ইউজারনেম" class="auth-input pr-8 font-mono" style="color:var(--theme-primary);">
+                <span id="username-status" class="absolute right-2 top-2.5 text-sm font-black"></span>
+            </div>
+            <div class="relative">
+                <input type="password" id="reg-password" placeholder="পাসওয়ার্ড তৈরি করুন" class="auth-input pr-10">
+                <button type="button" id="toggle-reg-pass" class="absolute right-3 top-2.5 text-slate-400 transition z-10 p-1 hover:text-white"><i class="fas fa-eye text-sm"></i></button>
+            </div>
+            <button id="btn-action-register" class="w-full font-black py-2.5 rounded-xl text-sm btn-click-effect text-slate-900" style="background:linear-gradient(135deg,#10b981,#059669);">অ্যাকাউন্ট তৈরি করুন</button>
+        </div>
+    </div>
+
+    <!-- Game Section -->
+    <div id="game-section" class="hidden">
+        <!-- Player info -->
+        <div class="flex items-center justify-between mb-3 p-2.5 rounded-xl" style="background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.14);">
+            <div class="flex items-center gap-2">
+                <img id="player-avatar-display" src="https://api.dicebear.com/7.x/bottts/svg?seed=default" class="w-8 h-8 rounded-full p-0.5 object-cover" style="border:2px solid var(--theme-primary);background:#060d1a;">
+                <span id="player-display-name" class="font-black text-sm" style="color:var(--theme-primary);">@username</span>
+            </div>
+            <span id="streak-badge" class="streak-badge hidden">🔥 <span id="streak-count">0</span></span>
+        </div>
+
+        <!-- Level/attempts info bar -->
+        <div class="info-bar flex justify-between items-center mb-3 text-xs font-bold">
+            <div class="flex items-center gap-1.5">
+                <i class="fas fa-layer-group text-slate-500 text-[10px]"></i>
+                <span id="txt-lvl" class="text-slate-400">লেভেল</span>:
+                <span id="current-level" class="font-black" style="color:var(--theme-primary);">Easy</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <i class="fas fa-heart text-red-400 text-[10px]"></i>
+                <span id="txt-lives" class="text-slate-400">অবস্থা</span>:
+                <span id="lives-count" class="text-yellow-400 font-black">0</span>
+            </div>
+        </div>
+
+        <!-- Progress bar (for timed levels) -->
+        <div id="progress-container" class="mb-3 hidden">
+            <div class="prog-track"><div id="progress-bar" class="prog-fill" style="width:100%;"></div></div>
+        </div>
+
+        <!-- Hacker Mode Secret Reveal -->
+        <div id="secret-reveal-box" class="secret-reveal-box hidden">
+            <div style="font-size:0.65rem;letter-spacing:0.1em;margin-bottom:2px;color:rgba(0,255,80,0.55);">⚡ HACKER MODE — SECRET NUMBER ⚡</div>
+            <div class="secret-reveal-number" id="secret-reveal-number">--</div>
+        </div>
+
+        <!-- Hint text -->
+        <div class="hint-box mb-3 text-left">
+            <p id="hint-text">১ থেকে ৫০ এর মধ্যে একটি সংখ্যা অনুমান করুন</p>
+        </div>
+
+        <!-- Guess input -->
+        <input type="text" id="guess-input" readonly inputmode="none" placeholder="?" class="guess-input mb-3">
+
+        <!-- Message display — ABOVE keyboard, always visible -->
+        <div class="msg-box mb-3">
+            <p id="message-display" class="font-black text-sm tracking-wide text-center w-full"></p>
+        </div>
+
+        <!-- Virtual Keyboard -->
+        <div id="virtual-keyboard" class="grid grid-cols-3 gap-2 mb-3 p-3 rounded-2xl" style="background:rgba(0,0,0,0.25);border:1px solid rgba(6,182,212,0.1);">
+            <button data-key="1" class="key-btn btn-click-effect">1</button>
+            <button data-key="2" class="key-btn btn-click-effect">2</button>
+            <button data-key="3" class="key-btn btn-click-effect">3</button>
+            <button data-key="4" class="key-btn btn-click-effect">4</button>
+            <button data-key="5" class="key-btn btn-click-effect">5</button>
+            <button data-key="6" class="key-btn btn-click-effect">6</button>
+            <button data-key="7" class="key-btn btn-click-effect">7</button>
+            <button data-key="8" class="key-btn btn-click-effect">8</button>
+            <button data-key="9" class="key-btn btn-click-effect">9</button>
+            <div class="opacity-0 pointer-events-none"></div>
+            <button data-key="0" class="key-btn btn-click-effect">0</button>
+            <button data-key="clear" class="key-btn key-clear btn-click-effect flex items-center justify-center gap-1 text-sm"><i class="fas fa-backspace"></i><span id="key-clear">মুছুন</span></button>
+        </div>
+
+        <!-- Submit button -->
+        <button id="guess-btn" class="submit-btn btn-click-effect">সাবমিট করুন</button>
+    </div>
+
+    <hr class="my-4" style="border-color:rgba(6,182,212,0.1);">
+
+    <!-- Leaderboard -->
+    <div>
+        <h2 class="text-base font-black mb-2 flex items-center justify-center gap-2" style="color:var(--theme-primary);">🏆 <span id="txt-board">গ্লোবাল লিডারবোর্ড</span></h2>
+        <div class="flex gap-1 mb-2 p-1 rounded-xl text-[10px] font-black" style="background:rgba(255,255,255,0.03);">
+            <button id="tab-easy"    class="flex-1 py-1.5 rounded-lg btn-click-effect transition" style="background:var(--theme-primary);color:#060d1a;">Easy</button>
+            <button id="tab-normal"  class="flex-1 py-1.5 rounded-lg text-slate-400 btn-click-effect transition hover:text-white">Normal</button>
+            <button id="tab-hard"    class="flex-1 py-1.5 rounded-lg text-slate-400 btn-click-effect transition hover:text-white">Hard</button>
+            <button id="tab-extreme" class="flex-1 py-1.5 rounded-lg text-slate-400 btn-click-effect transition hover:text-white">Extreme</button>
+        </div>
+        <!-- Extreme-only Win Streak sub-toggle -->
+        <div id="extreme-lb-toggle" class="flex gap-1 mb-2 p-1 rounded-xl text-[10px] font-black hidden" style="background:rgba(249,115,22,0.06);border:1px solid rgba(249,115,22,0.15);">
+            <button id="sublb-score"  class="flex-1 py-1.5 rounded-lg btn-click-effect transition" style="background:var(--theme-primary);color:#060d1a;" data-mode="score">🏆 স্কোর</button>
+            <button id="sublb-streak" class="flex-1 py-1.5 rounded-lg text-slate-400 btn-click-effect transition hover:text-white" data-mode="streak">🔥 উইন স্ট্রিক</button>
+        </div>
+        <div class="overflow-hidden rounded-xl" style="border:1px solid rgba(6,182,212,0.14);">
+            <table class="w-full text-left text-xs">
+                <thead style="background:rgba(6,182,212,0.08);">
+                    <tr>
+                        <th class="px-3 py-2 text-slate-400 font-bold uppercase text-[10px] tracking-wider" id="th-rank">র‍্যাংক</th>
+                        <th class="px-3 py-2 text-slate-400 font-bold uppercase text-[10px] tracking-wider" id="th-name">প্লেয়ার</th>
+                        <th class="px-3 py-2 text-slate-400 font-bold uppercase text-[10px] tracking-wider text-right" id="th-score">স্কোর</th>
+                    </tr>
+                </thead>
+                <tbody id="leaderboard-body" class="divide-y" style="divide-color:rgba(6,182,212,0.08);"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<p class="text-slate-700 text-[10px] mt-4 mb-2 z-10">© 2025 Md Ariful Islam • Ultimate Guessing Game</p>
+
+<!-- ══════════════════════════════════════════════════════ -->
+<!-- ══  FIREBASE + GAME LOGIC                           ══ -->
+<!-- ══════════════════════════════════════════════════════ -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, updateDoc, doc, query, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyAANijP_FV71hc-ibGhINE0-QlfHHvkGDM",
+        authDomain: "ultimate-guessing-game.firebaseapp.com",
+        projectId: "ultimate-guessing-game",
+        storageBucket: "ultimate-guessing-game.firebasestorage.app",
+        messagingSenderId: "867498736786",
+        appId: "1:867498736786:web:776ba7c00edcd9fbe0fa4b"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // ── State ──
+    let currentLang = "bn", activeUsername = "", activeUserAvatar = "", activeUserDocId = "";
+    let selectedLevel = "Easy", maxNumber = 50, secretNumber = 0, attemptsLeft = -1;
+    let extremeStreak = 0, leaderboardSubMode = 'score';
+    let totalAttemptsCount = 0, viewLeaderboardLevel = "Easy", isUsernameAvailable = false;
+    let currentTheme = "cyan", audioCtx = null;
+    let bgMusicPlaying = false, bgMusicNodes = null;
+
+    // ── Translations ──
+    const langData = {
+        bn: {
+            splashRole:"ডেভলপার এবং ডিজাইনার", menuHeading:"ডেভলপার প্রোফাইল", titleAbout:"ডেভেলপার সম্পর্কে", titleGoal:"ডেভেলপারের লক্ষ্য",
+            sidebarAbout:"মোঃ আরিফুল ইসলাম বাংলাদেশের একজন উদ্যমী ওয়েব ডিজাইনার এবং উদীয়মান গেম ডেভেলপার। বর্তমানে একটি সরকারি উচ্চ বিদ্যালয়ে ১০ম শ্রেণীর বিজ্ঞান বিভাগের ছাত্র হিসেবে সে ওয়েব ডিজাইন এবং ব্রাউজার-ভিত্তিক গেম ডেভেলপমেন্টে বাস্তব অভিজ্ঞতা অর্জন করেছে।",
+            sidebarGoal:"আমার লক্ষ্য হলো একজন পেশাদার কম্পিউটার সায়েন্স অ্যান্ড ইঞ্জিনিয়ারিং (CSE) বিশেষজ্ঞ হওয়া এবং তথ্যপ্রযুক্তি শিল্পে অবদান রাখা।",
+            feedbackText:"ফিডব্যাক পাঠান", gameMainTitle:"GUESSING GAME", gameSub:"সঠিক সংখ্যাটি অনুমান করুন এবং গ্লোবাল লিডারবোর্ডে জায়গা নিন!",
+            txtLvl:"লেভেল", txtLives:"অবস্থা", txtBoard:"গ্লোবাল লিডারবোর্ড", thRank:"র‍্যাংক", thName:"প্লেয়ার", thScore:"স্কোর",
+            lblSelectLvl:"গেম লেভেল নির্বাচন করুন:", alertName:"দয়া করে সঠিক তথ্য পূরণ করুন!", keyClear:"মুছুন",
+            tabLogin:"লগইন", tabRegister:"নিবন্ধন", btnActionLogin:"প্রবেশ করুন", btnActionRegister:"অ্যাকাউন্ট তৈরি করুন",
+            guessBtn:"সাবমিট করুন", loginUserInp:"ইউনিক ইউজারনেম", loginPassInp:"পাসওয়ার্ড", regNameInp:"আপনার সাধারণ নাম", regPassInp:"পাসওয়ার্ড তৈরি করুন",
+            hint:(max)=>`১ থেকে ${max} এর মধ্যে একটি সংখ্যা অনুমান করুন`,
+            errRange:(max)=>`দয়া করে ১ থেকে ${max} এর ভেতর সংখ্যা দিন!`,
+            msgWinUnlimited:(count)=>`🎉 দারুণ! আপনি মাত্র ${count} বারে সংখ্যাটি মেলাতে পেরেছেন!`,
+            msgWinTimed:"🎉 অভিনন্দন! চ্যালেঞ্জ সফলভাবে পার করেছেন!",
+            msgGameOver:(secret)=>`💥 গেম ওভার! সঠিক সংখ্যাটি ছিল ${secret}।`,
+            msgLess:"📉 একটু কম সংখ্যা ট্রাই করুন!", msgMore:"📈 একটু বেশি সংখ্যা ট্রাই করুন!",
+            turnsLeft:(n)=>`সুযোগ বাকি: ${n}`, totalTurns:(n)=>`মোট চেষ্টা: ${n}`,
+            regSuccess:"নিবন্ধন সফল! এখন লগইন করুন।", loginFail:"ভুল ইউজারনেম অথবা পাসওয়ার্ড!",
+            avatarSuccess:"প্রোফাইল পিকচার সফলভাবে আপডেট হয়েছে!",
+            modalRankTitle:"আপনার লিডারবোর্ড র‍্যাংক", modalUploadTitle:"নিজের আসল ছবি সেট করুন",
+            step1:"১. নিচে ক্লিক করে সাইটে আপনার ছবি আপলোড করুন:",
+            step2:'২. আপলোড শেষে ড্রপডাউন থেকে "HTML full linked" সিলেক্ট করে পুরো কোডটি কপি করে নিচের বক্সে পেস্ট করুন।',
+            logoutText:"লগআউট",
+            streakLabel:"স্ট্রিক",
+            tabScoreLB:"🏆 স্কোর", tabStreakLB:"🔥 উইন স্ট্রিক",
+            thStreak:"স্ট্রিক",
+            streakRowText:(n)=>`${n} বার`,
+            noStreakData:"এখনো কোনো উইন স্ট্রিক রেকর্ড নেই"
+        },
+        en: {
+            splashRole:"Developer & Designer", menuHeading:"Developer Profile", titleAbout:"About the Developer", titleGoal:"Developer's Goal",
+            sidebarAbout:"Md Ariful Islam is a passionate Web Designer and Aspiring Game Developer from Bangladesh. Currently a Grade 10 Science student at a Government High School.",
+            sidebarGoal:"My goal is to become a professional Computer Science and Engineering (CSE) specialist.",
+            feedbackText:"Send Feedback", gameMainTitle:"GUESSING GAME", gameSub:"Guess the right number and dominate the global leaderboard!",
+            txtLvl:"Level", txtLives:"Status", txtBoard:"Global Leaderboard", thRank:"Rank", thName:"Player", thScore:"Score",
+            lblSelectLvl:"Select Game Level:", alertName:"Please fill up the information correctly!", keyClear:"Clear",
+            tabLogin:"Login", tabRegister:"Sign Up", btnActionLogin:"Login", btnActionRegister:"Create Account",
+            guessBtn:"Submit", loginUserInp:"Unique Username", loginPassInp:"Password", regNameInp:"Your Full Name", regPassInp:"Create Password",
+            hint:(max)=>`Guess a number between 1 and ${max}`,
+            errRange:(max)=>`Please enter a number between 1 and ${max}!`,
+            msgWinUnlimited:(count)=>`🎉 Awesome! You guessed it in ${count} attempts!`,
+            msgWinTimed:"🎉 Congratulations! You cleared the challenge!",
+            msgGameOver:(secret)=>`💥 Game Over! The correct number was ${secret}.`,
+            msgLess:"📉 Try a lower number!", msgMore:"📈 Try a higher number!",
+            turnsLeft:(n)=>`Turns Left: ${n}`, totalTurns:(n)=>`Total Attempts: ${n}`,
+            regSuccess:"Registration Successful! Now login please.", loginFail:"Wrong username or password!",
+            avatarSuccess:"Your profile picture has been updated successfully!",
+            modalRankTitle:"Your Leaderboard Rank", modalUploadTitle:"Set Your Real Avatar",
+            step1:"1. Click below to upload your photo:", step2:'2. After uploading, select "HTML full linked", copy the code and paste below.',
+            logoutText:"Logout",
+            streakLabel:"Streak",
+            tabScoreLB:"🏆 Score", tabStreakLB:"🔥 Win Streak",
+            thStreak:"Streak",
+            streakRowText:(n)=>`${n}x`,
+            noStreakData:"No win streak records yet"
+        }
+    };
+
+    // ── Theme configs ──
+    const themeConfigs = {
+        cyan:    { primary:"#06b6d4", glow:"rgba(6,182,212,0.35)",   border:"rgba(6,182,212,0.3)",   cls:"" },
+        emerald: { primary:"#10b981", glow:"rgba(16,185,129,0.35)",  border:"rgba(16,185,129,0.3)",  cls:"theme-emerald" },
+        purple:  { primary:"#8b5cf6", glow:"rgba(139,92,246,0.35)", border:"rgba(139,92,246,0.3)",  cls:"theme-purple" }
+    };
+
+    function applyThemeCSSVars(name) {
+        const t = themeConfigs[name];
+        document.documentElement.style.setProperty('--theme-primary', t.primary);
+        document.documentElement.style.setProperty('--theme-glow', t.glow);
+        document.documentElement.style.setProperty('--theme-border', t.border);
+        // update active lang button
+        const activeLangBtn = currentLang === 'bn' ? document.getElementById('lang-bn') : document.getElementById('lang-en');
+        if(activeLangBtn) activeLangBtn.style.background = t.primary;
+        // update leaderboard active tab
+        switchLeaderboardTab(viewLeaderboardLevel, document.getElementById(`tab-${viewLeaderboardLevel.toLowerCase()}`), false);
+    }
+
+    // ── DOM refs ──
+    const menuBtn            = document.getElementById('menu-btn');
+    const sidebar            = document.getElementById('sidebar');
+    const overlay            = document.getElementById('overlay');
+    const closeMenuBtn       = document.getElementById('close-menu-btn');
+    const langBnBtn          = document.getElementById('lang-bn');
+    const langEnBtn          = document.getElementById('lang-en');
+    const levelSelect        = document.getElementById('level-select');
+    const customAlert        = document.getElementById('custom-alert');
+    const alertMessage       = document.getElementById('alert-message');
+    const alertCloseBtn      = document.getElementById('alert-close-btn');
+    const alertIconBox       = document.getElementById('alert-icon-box');
+    const themeMenuBtn       = document.getElementById('theme-menu-btn');
+    const themeDropdown      = document.getElementById('theme-dropdown');
+    const profileDashboardBtn= document.getElementById('profile-dashboard-btn');
+    const profileModal       = document.getElementById('profile-modal');
+    const closeProfileBtn    = document.getElementById('close-profile-btn');
+    const modalAvatar        = document.getElementById('modal-avatar');
+    const modalUsername      = document.getElementById('modal-username');
+    const customAvatarUrl    = document.getElementById('custom-avatar-url');
+    const btnSaveAvatar      = document.getElementById('btn-save-avatar');
+    const statEasy           = document.getElementById('stat-easy');
+    const statNormal         = document.getElementById('stat-normal');
+    const statHard           = document.getElementById('stat-hard');
+    const statExtreme        = document.getElementById('stat-extreme');
+    const authSection        = document.getElementById('auth-section');
+    const tabLogin           = document.getElementById('tab-login');
+    const tabRegister        = document.getElementById('tab-register');
+    const loginForm          = document.getElementById('login-form');
+    const registerForm       = document.getElementById('register-form');
+    const loginUserInp       = document.getElementById('login-username');
+    const loginPassInp       = document.getElementById('login-password');
+    const btnActionLogin     = document.getElementById('btn-action-login');
+    const regNameInp         = document.getElementById('reg-name');
+    const regUserInp         = document.getElementById('reg-username');
+    const regPassInp         = document.getElementById('reg-password');
+    const usernameStatus     = document.getElementById('username-status');
+    const btnActionRegister  = document.getElementById('btn-action-register');
+    const toggleLoginPass    = document.getElementById('toggle-login-pass');
+    const toggleRegPass      = document.getElementById('toggle-reg-pass');
+    const gameSection        = document.getElementById('game-section');
+    const playerAvatarDisplay= document.getElementById('player-avatar-display');
+    const playerDisplayName  = document.getElementById('player-display-name');
+    const btnLogout          = document.getElementById('btn-logout');
+    const guessInput         = document.getElementById('guess-input');
+    const guessBtn           = document.getElementById('guess-btn');
+    const hintText           = document.getElementById('hint-text');
+    const messageDisplay     = document.getElementById('message-display');
+    const currentLevelDisplay= document.getElementById('current-level');
+    const livesCountDisplay  = document.getElementById('lives-count');
+    const leaderboardBody    = document.getElementById('leaderboard-body');
+    const tabEasy            = document.getElementById('tab-easy');
+    const tabNormal          = document.getElementById('tab-normal');
+    const tabHard            = document.getElementById('tab-hard');
+    const tabExtreme         = document.getElementById('tab-extreme');
+    const progressContainer  = document.getElementById('progress-container');
+    const progressBar        = document.getElementById('progress-bar');
+    const musicBtn           = document.getElementById('music-btn');
+    const streakBadge        = document.getElementById('streak-badge');
+    const streakCountEl      = document.getElementById('streak-count');
+    const extremeLbToggle    = document.getElementById('extreme-lb-toggle');
+    const sublbScoreBtn      = document.getElementById('sublb-score');
+    const sublbStreakBtn     = document.getElementById('sublb-streak');
+
+    // ── Audio ──
+    function initAudio() {
+        if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+        if (audioCtx && audioCtx.state === 'suspended') { audioCtx.resume(); }
+    }
+
+    function playSound(type) {
+        try {
+            initAudio(); if(!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            if (type === 'click') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(700, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.06);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'win') {
+                const notes = [523, 659, 784, 1047];
+                notes.forEach((freq, i) => {
+                    const o2 = audioCtx.createOscillator();
+                    const g2 = audioCtx.createGain();
+                    o2.connect(g2); g2.connect(audioCtx.destination);
+                    o2.type = 'sine'; o2.frequency.setValueAtTime(freq, audioCtx.currentTime + i*0.12);
+                    g2.gain.setValueAtTime(0, audioCtx.currentTime + i*0.12);
+                    g2.gain.linearRampToValueAtTime(0.22, audioCtx.currentTime + i*0.12 + 0.04);
+                    g2.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i*0.12 + 0.25);
+                    o2.start(audioCtx.currentTime + i*0.12);
+                    o2.stop(audioCtx.currentTime + i*0.12 + 0.25);
+                });
+                return;
+            } else if (type === 'gameover') {
+                osc.type = 'square'; osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(60, audioCtx.currentTime + 0.6);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.7);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.7);
+                return;
+            } else if (type === 'hint') {
+                // Pleasant two-note chime for "try higher/lower" hint
+                const notes = [880, 660];
+                notes.forEach((freq, i) => {
+                    const o2 = audioCtx.createOscillator();
+                    const g2 = audioCtx.createGain();
+                    o2.connect(g2); g2.connect(audioCtx.destination);
+                    o2.type = 'triangle';
+                    o2.frequency.setValueAtTime(freq, audioCtx.currentTime + i*0.09);
+                    g2.gain.setValueAtTime(0, audioCtx.currentTime + i*0.09);
+                    g2.gain.linearRampToValueAtTime(0.18, audioCtx.currentTime + i*0.09 + 0.02);
+                    g2.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i*0.09 + 0.2);
+                    o2.start(audioCtx.currentTime + i*0.09);
+                    o2.stop(audioCtx.currentTime + i*0.09 + 0.22);
+                });
+                return;
+            }
+        } catch(e) { console.log(e); }
+    }
+
+    // ── Background Music (custom MP3, looping, default ON) ──
+    const bgMusicAudio = new Audio('the_glass_garden.mp3');
+    bgMusicAudio.loop = true;
+    bgMusicAudio.volume = 0.35;
+    bgMusicAudio.preload = 'auto';
+
+    function startBgMusic() {
+        bgMusicAudio.play().then(() => {
+            bgMusicPlaying = true;
+            musicBtn.classList.add('music-on');
+        }).catch((e) => {
+            // Autoplay blocked by browser until user interacts
+            bgMusicPlaying = false;
+            musicBtn.classList.remove('music-on');
+            console.log('bg music autoplay blocked, will retry on interaction', e);
+        });
+    }
+
+    function stopBgMusic() {
+        bgMusicAudio.pause();
+        bgMusicPlaying = false;
+        musicBtn.classList.remove('music-on');
+    }
+
+    if(musicBtn) musicBtn.addEventListener('click', () => {
+        playSound('click');
+        if(bgMusicPlaying) { stopBgMusic(); } else { startBgMusic(); }
+    });
+
+    // Try to autoplay immediately; if blocked, start on first user interaction
+    startBgMusic();
+    function tryAutoStartOnInteraction() {
+        if(!bgMusicPlaying) startBgMusic();
+        document.removeEventListener('click', tryAutoStartOnInteraction);
+        document.removeEventListener('touchstart', tryAutoStartOnInteraction);
+        document.removeEventListener('keydown', tryAutoStartOnInteraction);
+    }
+    document.addEventListener('click', tryAutoStartOnInteraction);
+    document.addEventListener('touchstart', tryAutoStartOnInteraction);
+    document.addEventListener('keydown', tryAutoStartOnInteraction);
+
+    // ── Alert ──
+    function showCustomAlert(msg, iconType = "info") {
+        if(!alertMessage) return;
+        alertMessage.innerText = msg;
+        if(iconType === "success") alertIconBox.innerHTML = `<i class="fas fa-check-circle text-emerald-400" style="font-size:2rem;"></i>`;
+        else if(iconType === "error") alertIconBox.innerHTML = `<i class="fas fa-exclamation-triangle text-red-400" style="font-size:2rem;"></i>`;
+        else alertIconBox.innerHTML = `<i class="fas fa-info-circle" style="font-size:2rem;color:var(--theme-primary);"></i>`;
+        customAlert.classList.remove('hidden');
+    }
+    if(alertCloseBtn) alertCloseBtn.addEventListener('click', () => { playSound('click'); customAlert.classList.add('hidden'); });
+
+    // ── Click sounds on all buttons ──
+    document.querySelectorAll('.btn-click-effect').forEach(btn => {
+        btn.addEventListener('click', () => playSound('click'));
+    });
+
+    // ── Password toggle ──
+    function setupPasswordToggle(button, inputField) {
+        if(!button || !inputField) return;
+        button.addEventListener('click', (e) => {
+            e.preventDefault(); playSound('click');
+            if(inputField.type === "password") {
+                inputField.type = "text";
+                button.innerHTML = `<i class="fas fa-eye-slash text-sm" style="color:var(--theme-primary);"></i>`;
+            } else {
+                inputField.type = "password";
+                button.innerHTML = `<i class="fas fa-eye text-sm text-slate-400"></i>`;
+            }
+        });
+    }
+    setupPasswordToggle(toggleLoginPass, loginPassInp);
+    setupPasswordToggle(toggleRegPass, regPassInp);
+
+    // ── Virtual keyboard ──
+    document.querySelectorAll('#virtual-keyboard button').forEach(button => {
+        button.addEventListener('click', (e) => {
+            playSound('click');
+            const key = e.currentTarget.getAttribute('data-key');
+            if (key === 'clear') { guessInput.value = ""; }
+            else { if (guessInput.value.length < 4) guessInput.value += key; }
+        });
+    });
+
+    // ── Hacker Mode ──
+    let hackerModeActive = false;
+    const hackerModeBtn   = document.getElementById('hacker-mode-btn');
+    const secretRevealBox = document.getElementById('secret-reveal-box');
+    const secretRevealNum = document.getElementById('secret-reveal-number');
+
+    function toggleHackerMode() {
+        hackerModeActive = !hackerModeActive;
+        if (hackerModeActive) {
+            hackerModeBtn.classList.remove('hidden');
+            secretRevealBox.classList.remove('hidden');
+            if (secretRevealNum) secretRevealNum.innerText = secretNumber || '--';
+            // matrix-style console easter egg
+            console.log('%c⚡ HACKER MODE ACTIVATED ⚡', 'color:#00ff50;font-size:16px;font-family:monospace;');
+        } else {
+            hackerModeBtn.classList.add('hidden');
+            secretRevealBox.classList.add('hidden');
+        }
+        guessInput.value = '';
+    }
+
+    // Override guessBtn click to intercept code 9101
+    const originalGuessBtnHandler = () => {
+        const val = guessInput.value;
+        if (val === '9101') { toggleHackerMode(); return; }
+        const userGuess = parseInt(val);
+        if(isNaN(userGuess)||userGuess<1||userGuess>maxNumber) {
+            playSound('wrong'); triggerHintUpdate(langData[currentLang].errRange(maxNumber), 'error'); return;
+        }
+        totalAttemptsCount++; if(attemptsLeft!==-1) attemptsLeft--; updateAttemptsUI();
+        if(userGuess===secretNumber) {
+            playSound('win');
+            confetti({ particleCount:150, spread:80, origin:{ y:0.6 } });
+            guessBtn.disabled=true;
+            if(selectedLevel==="Easy"||selectedLevel==="Hard") {
+                triggerHintUpdate(langData[currentLang].msgWinUnlimited(totalAttemptsCount), 'win');
+                saveOrUpdateScore(totalAttemptsCount);
+            } else {
+                triggerHintUpdate(langData[currentLang].msgWinTimed, 'win');
+                saveOrUpdateScore(1);
+            }
+            // ── Win Streak (Extreme only) ──
+            if(selectedLevel==="Extreme") {
+                extremeStreak++;
+                updateStreakBadge();
+                if(extremeStreak>=2) saveStreak(extremeStreak);
+            }
+        } else {
+            if(attemptsLeft===0) {
+                playSound('gameover');
+                triggerHintUpdate(langData[currentLang].msgGameOver(secretNumber), 'gameover');
+                guessBtn.disabled=true;
+                setTimeout(startNewLevel, 4000);
+                // ── Win Streak reset (Extreme only) ──
+                if(selectedLevel==="Extreme") { extremeStreak=0; updateStreakBadge(); }
+            } else {
+                playSound('hint');
+                const isLess = userGuess > secretNumber;
+                triggerHintUpdate(isLess ? langData[currentLang].msgLess : langData[currentLang].msgMore, 'hint');
+            }
+        }
+    };
+
+    // Hacker btn click — show/hide reveal box
+    if (hackerModeBtn) hackerModeBtn.addEventListener('click', () => {
+        secretRevealBox.classList.toggle('hidden');
+    });
+
+    // ── Theme dropdown ──
+    if(themeMenuBtn) themeMenuBtn.addEventListener('click', (e) => { e.stopPropagation(); themeDropdown.classList.toggle('hidden'); });
+    document.addEventListener('click', () => { if(themeDropdown) themeDropdown.classList.add('hidden'); });
+    document.querySelectorAll('[data-theme]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            playSound('click');
+            currentTheme = e.currentTarget.getAttribute('data-theme');
+            applyThemeCSSVars(currentTheme);
+        });
+    });
+
+    // ── Language switch ──
+    function switchLanguage(lang) {
+        currentLang = lang;
+        const tc = themeConfigs[currentTheme];
+        if(lang === 'bn') {
+            langBnBtn.style.background = tc.primary; langBnBtn.style.color = '#060d1a';
+            langEnBtn.style.background = 'transparent'; langEnBtn.style.color = '#94a3b8';
+        } else {
+            langEnBtn.style.background = tc.primary; langEnBtn.style.color = '#060d1a';
+            langBnBtn.style.background = 'transparent'; langBnBtn.style.color = '#94a3b8';
+        }
+        const su = (id, t) => { const el=document.getElementById(id); if(el) el.innerText=t; };
+        const sp = (id, t) => { const el=document.getElementById(id); if(el) el.placeholder=t; };
+        try {
+            su('key-clear',           langData[lang].keyClear);
+            su('splash-role-text',    langData[lang].splashRole);
+            su('sidebar-role-text',   langData[lang].splashRole);
+            su('menu-heading',        langData[lang].menuHeading);
+            su('sidebar-about',       langData[lang].sidebarAbout);
+            su('sidebar-goal',        langData[lang].sidebarGoal);
+            su('title-about',         langData[lang].titleAbout);
+            su('title-goal',          langData[lang].titleGoal);
+            su('feedback-text',       langData[lang].feedbackText);
+            su('game-main-title',     langData[lang].gameMainTitle);
+            su('game-sub',            langData[lang].gameSub);
+            su('lbl-select-lvl',      langData[lang].lblSelectLvl);
+            su('txt-lvl',             langData[lang].txtLvl);
+            su('txt-lives',           langData[lang].txtLives);
+            su('txt-board',           langData[lang].txtBoard);
+            su('th-rank',             langData[lang].thRank);
+            su('th-name',             langData[lang].thName);
+            su('tab-login',           langData[lang].tabLogin);
+            su('tab-register',        langData[lang].tabRegister);
+            su('btn-action-login',    langData[lang].btnActionLogin);
+            su('btn-action-register', langData[lang].btnActionRegister);
+            su('guess-btn',           langData[lang].guessBtn);
+            su('lbl-modal-rank-title',langData[lang].modalRankTitle);
+            su('lbl-upload-instruction-title', langData[lang].modalUploadTitle);
+            su('ins-step-1',          langData[lang].step1);
+            su('ins-step-2',          langData[lang].step2);
+            su('btn-logout-text',     langData[lang].logoutText);
+            sp('login-username',      langData[lang].loginUserInp);
+            sp('login-password',      langData[lang].loginPassInp);
+            sp('reg-name',            langData[lang].regNameInp);
+            sp('reg-username',        langData[lang].loginUserInp);
+            sp('reg-password',        langData[lang].regPassInp);
+        } catch(e) { console.log(e); }
+        switchLeaderboardTab(viewLeaderboardLevel, document.getElementById(`tab-${viewLeaderboardLevel.toLowerCase()}`), false);
+        updateAttemptsUI();
+        if(gameSection && !gameSection.classList.contains('hidden')) hintText.innerText = langData[currentLang].hint(maxNumber);
+    }
+
+    if(langBnBtn) langBnBtn.addEventListener('click', () => switchLanguage('bn'));
+    if(langEnBtn) langEnBtn.addEventListener('click', () => switchLanguage('en'));
+
+    // ── Auth tab switching ── (BUG FIX: theme-aware)
+    function setLoginTabActive() {
+        const tc = themeConfigs[currentTheme];
+        tabLogin.style.background = tc.primary; tabLogin.style.color = '#060d1a';
+        tabRegister.style.background = 'transparent'; tabRegister.style.color = '#94a3b8';
+        loginForm.classList.remove('hidden'); registerForm.classList.add('hidden');
+    }
+    function setRegisterTabActive() {
+        const tc = themeConfigs[currentTheme];
+        tabRegister.style.background = tc.primary; tabRegister.style.color = '#060d1a';
+        tabLogin.style.background = 'transparent'; tabLogin.style.color = '#94a3b8';
+        registerForm.classList.remove('hidden'); loginForm.classList.add('hidden');
+    }
+    if(tabLogin)    tabLogin.addEventListener('click', setLoginTabActive);
+    if(tabRegister) tabRegister.addEventListener('click', setRegisterTabActive);
+
+    // ── Username availability ──
+    if(regNameInp) regNameInp.addEventListener('input', () => {
+        const name = regNameInp.value.trim().toLowerCase().replace(/\s+/g,'');
+        if(name.length > 2) { regUserInp.value = `${name}${Math.floor(1000+Math.random()*9000)}`; checkUsernameAvailability(regUserInp.value); }
+    });
+    if(regUserInp) regUserInp.addEventListener('input', () => {
+        const val = regUserInp.value.trim().toLowerCase().replace(/\s+/g,''); regUserInp.value = val;
+        isUsernameAvailable = false; usernameStatus.innerHTML = "";
+        if(val.length > 3) checkUsernameAvailability(val);
+    });
+    async function checkUsernameAvailability(username) {
+        try {
+            usernameStatus.innerHTML = `<span style="color:#94a3b8;font-size:10px;">…</span>`;
+            const qs = await getDocs(collection(db,"users")); let taken = false;
+            qs.forEach(d => { if(d.data().username === username) taken = true; });
+            usernameStatus.innerHTML = taken ? "❌" : "✅";
+            isUsernameAvailable = !taken;
+        } catch(e) { console.log(e); }
+    }
+
+    // ── Register ──
+    if(btnActionRegister) btnActionRegister.addEventListener('click', async () => {
+        const uName = regUserInp.value.trim(); const uPass = regPassInp.value.trim();
+        if(!isUsernameAvailable || !uName || !uPass) { showCustomAlert(langData[currentLang].alertName, "error"); return; }
+        try {
+            await addDoc(collection(db,"users"), { username:uName, password:uPass, avatar:`https://api.dicebear.com/7.x/bottts/svg?seed=${uName}` });
+            showCustomAlert(langData[currentLang].regSuccess, "success");
+            setLoginTabActive();
+        } catch(e) { console.log(e); }
+    });
+
+    // ── Login ──
+    if(btnActionLogin) btnActionLogin.addEventListener('click', async () => {
+        try {
+            const uName = loginUserInp.value.trim().toLowerCase(); const uPass = loginPassInp.value.trim();
+            const qs = await getDocs(collection(db,"users")); let matched=false, avatar="", docId="";
+            qs.forEach(dObj => { const d=dObj.data(); if(d.username===uName && d.password===uPass){ matched=true; avatar=d.avatar; docId=dObj.id; } });
+            if(matched) {
+                localStorage.setItem('game_username', uName);
+                localStorage.setItem('game_avatar', avatar);
+                localStorage.setItem('game_docId', docId);
+                executeLoginUI(uName, avatar, docId);
+            } else { showCustomAlert(langData[currentLang].loginFail, "error"); }
+        } catch(e) { console.log(e); }
+    });
+
+    function executeLoginUI(uName, avatar, docId) {
+        activeUsername=uName; activeUserAvatar=avatar; activeUserDocId=docId;
+        playerDisplayName.innerText=`@${uName}`; playerAvatarDisplay.src=avatar;
+        if(profileDashboardBtn) profileDashboardBtn.classList.remove('hidden');
+        if(authSection) authSection.classList.add('hidden');
+        if(gameSection) gameSection.classList.remove('hidden');
+        startNewLevel();
+    }
+
+    function checkPersistentSession() {
+        const savedUser=localStorage.getItem('game_username');
+        const savedAvatar=localStorage.getItem('game_avatar');
+        const savedDocId=localStorage.getItem('game_docId');
+        if(savedUser && savedAvatar && savedDocId) executeLoginUI(savedUser, savedAvatar, savedDocId);
+    }
+
+    // ── Logout ──
+    if(btnLogout) btnLogout.addEventListener('click', () => {
+        localStorage.clear();
+        profileDashboardBtn.classList.add('hidden'); profileModal.classList.add('hidden');
+        authSection.classList.remove('hidden'); gameSection.classList.add('hidden');
+        loginUserInp.value=""; loginPassInp.value=""; guessBtn.disabled=false;
+    });
+
+    // ── Profile modal ──
+    if(profileDashboardBtn) profileDashboardBtn.addEventListener('click', async () => {
+        modalUsername.innerText=`@${activeUsername}`; modalAvatar.src=activeUserAvatar;
+        customAvatarUrl.value = activeUserAvatar.includes("dicebear.com") ? "" : activeUserAvatar;
+        statEasy.innerText    = await fetchUserRank('Easy');
+        statNormal.innerText  = await fetchUserRank('Normal');
+        statHard.innerText    = await fetchUserRank('Hard');
+        statExtreme.innerText = await fetchUserRank('Extreme');
+        profileModal.classList.remove('hidden');
+    });
+    if(closeProfileBtn) closeProfileBtn.addEventListener('click', () => profileModal.classList.add('hidden'));
+
+    // ── Avatar save (BUG FIX: match[0]) ──
+    if(btnSaveAvatar) btnSaveAvatar.addEventListener('click', async () => {
+        const rawVal = customAvatarUrl.value.trim(); if(!rawVal) return;
+        const match = rawVal.match(/(https?:\/\/[^\s"'><]+?\.(?:jpg|jpeg|gif|png|svg|webp))/i) || (rawVal.startsWith("http") ? [rawVal] : null);
+        if(!match) { showCustomAlert(currentLang==='bn'?"ভুল কোড! সঠিক কোডটি পেস্ট করুন।":"Invalid link code.", "error"); return; }
+        const avatarUrl = match[0];
+        try {
+            await updateDoc(doc(db,"users",activeUserDocId), { avatar:avatarUrl });
+            activeUserAvatar = avatarUrl;
+            localStorage.setItem('game_avatar', avatarUrl);
+            modalAvatar.src=avatarUrl; playerAvatarDisplay.src=avatarUrl;
+            showCustomAlert(langData[currentLang].avatarSuccess, "success");
+            loadLeaderboard(viewLeaderboardLevel);
+        } catch(err) { console.error(err); }
+    });
+
+    async function fetchUserRank(level) {
+        try {
+            const qs = await getDocs(collection(db,"leaderboard")); let records=[];
+            qs.forEach(d => { if(d.data().level===level) records.push(d.data()); });
+            if(level==="Easy"||level==="Hard") records.sort((a,b)=>Number(a.score)-Number(b.score));
+            else records.sort((a,b)=>Number(b.score)-Number(a.score));
+            const idx = records.findIndex(r=>r.username===activeUsername);
+            return idx !== -1 ? `#${idx+1}` : "N/A";
+        } catch(e) { return "N/A"; }
+    }
+
+    // ── Sidebar ──
+    if(menuBtn)    menuBtn.addEventListener('click', () => { sidebar.classList.remove('-translate-x-full'); overlay.classList.remove('hidden'); });
+    if(closeMenuBtn) closeMenuBtn.addEventListener('click', () => { sidebar.classList.add('-translate-x-full'); overlay.classList.add('hidden'); });
+    if(overlay)    overlay.addEventListener('click', () => { sidebar.classList.add('-translate-x-full'); overlay.classList.add('hidden'); });
+
+    // ── Leaderboard tabs ──
+    if(tabEasy)    tabEasy.addEventListener('click', ()    => switchLeaderboardTab('Easy', tabEasy));
+    if(tabNormal)  tabNormal.addEventListener('click', ()  => switchLeaderboardTab('Normal', tabNormal));
+    if(tabHard)    tabHard.addEventListener('click', ()    => switchLeaderboardTab('Hard', tabHard));
+    if(tabExtreme) tabExtreme.addEventListener('click', () => switchLeaderboardTab('Extreme', tabExtreme));
+
+    function switchLeaderboardTab(level, activeEl, runFetch=true) {
+        viewLeaderboardLevel = level;
+        const tc = themeConfigs[currentTheme];
+        [tabEasy, tabNormal, tabHard, tabExtreme].forEach(el => {
+            if(el) { el.style.background='transparent'; el.style.color='#94a3b8'; }
+        });
+        if(activeEl) { activeEl.style.background=tc.primary; activeEl.style.color='#060d1a'; }
+        const thScore=document.getElementById('th-score'); if(thScore) thScore.innerText=langData[currentLang].thScore;
+
+        // Show Win-Streak sub-leaderboard toggle only for Extreme
+        if(extremeLbToggle) {
+            if(level === "Extreme") {
+                extremeLbToggle.classList.remove('hidden');
+                leaderboardSubMode = 'score';
+                updateSubLbButtons();
+            } else {
+                extremeLbToggle.classList.add('hidden');
+                leaderboardSubMode = 'score';
+            }
+        }
+
+        if(runFetch) {
+            if(level === "Extreme" && leaderboardSubMode === 'streak') loadStreakLeaderboard();
+            else loadLeaderboard(level);
+        }
+    }
+
+    function updateSubLbButtons() {
+        const tc = themeConfigs[currentTheme];
+        if(!sublbScoreBtn || !sublbStreakBtn) return;
+        if(leaderboardSubMode === 'score') {
+            sublbScoreBtn.style.background=tc.primary; sublbScoreBtn.style.color='#060d1a';
+            sublbStreakBtn.style.background='transparent'; sublbStreakBtn.style.color='#94a3b8';
+        } else {
+            sublbStreakBtn.style.background='linear-gradient(135deg,#f97316,#dc2626)'; sublbStreakBtn.style.color='#fff';
+            sublbScoreBtn.style.background='transparent'; sublbScoreBtn.style.color='#94a3b8';
+        }
+        sublbScoreBtn.innerText = langData[currentLang].tabScoreLB;
+        sublbStreakBtn.innerText = langData[currentLang].tabStreakLB;
+    }
+
+    if(sublbScoreBtn) sublbScoreBtn.addEventListener('click', () => {
+        leaderboardSubMode = 'score';
+        updateSubLbButtons();
+        loadLeaderboard('Extreme');
+    });
+    if(sublbStreakBtn) sublbStreakBtn.addEventListener('click', () => {
+        leaderboardSubMode = 'streak';
+        updateSubLbButtons();
+        loadStreakLeaderboard();
+    });
+
+    // ── Win Streak badge (Extreme only) ──
+    function updateStreakBadge() {
+        if(!streakBadge) return;
+        if(selectedLevel === "Extreme" && extremeStreak >= 1) {
+            streakBadge.classList.remove('hidden');
+            streakCountEl.innerText = extremeStreak;
+        } else {
+            streakBadge.classList.add('hidden');
+        }
+    }
+
+    // ── Level change ──
+    if(levelSelect) levelSelect.addEventListener('change', () => {
+        selectedLevel = levelSelect.value;
+        if(gameSection && !gameSection.classList.contains('hidden')) {
+            startNewLevel();
+            const el = document.getElementById(`tab-${selectedLevel.toLowerCase()}`);
+            if(el) switchLeaderboardTab(selectedLevel, el);
+        }
+    });
+
+    // ── Start new level ──
+    function startNewLevel() {
+        totalAttemptsCount=0;
+        const previousLevel = selectedLevel;
+        selectedLevel=levelSelect.value;
+        if(selectedLevel==="Easy")    { maxNumber=50;   attemptsLeft=-1; }
+        else if(selectedLevel==="Normal") { maxNumber=100;  attemptsLeft=10; }
+        else if(selectedLevel==="Hard")   { maxNumber=500;  attemptsLeft=-1; }
+        else if(selectedLevel==="Extreme"){ maxNumber=1000; attemptsLeft=10; }
+        // Reset win streak when leaving Extreme mode
+        if(previousLevel === "Extreme" && selectedLevel !== "Extreme") { extremeStreak = 0; }
+        secretNumber = Math.floor(Math.random()*maxNumber)+1;
+        // Update hacker reveal box if active
+        if (hackerModeActive && secretRevealNum) secretRevealNum.innerText = secretNumber;
+        currentLevelDisplay.innerText=selectedLevel;
+        hintText.innerText=langData[currentLang].hint(maxNumber);
+        updateAttemptsUI();
+        updateStreakBadge();
+        messageDisplay.innerText=""; messageDisplay.className="font-black text-sm tracking-wide text-center w-full";
+        guessInput.value=""; guessBtn.disabled=false;
+
+        // Show/hide progress bar for timed levels
+        if(attemptsLeft === -1) {
+            progressContainer.classList.add('hidden');
+        } else {
+            progressContainer.classList.remove('hidden');
+            progressBar.style.width='100%';
+        }
+    }
+
+    function updateAttemptsUI() {
+        if(!livesCountDisplay) return;
+        livesCountDisplay.innerText = (attemptsLeft===-1) ? langData[currentLang].totalTurns(totalAttemptsCount) : langData[currentLang].turnsLeft(attemptsLeft);
+        // update progress bar
+        if(attemptsLeft !== -1 && progressBar) {
+            const maxAttempts = 10;
+            const pct = Math.max(0,(attemptsLeft/maxAttempts)*100);
+            progressBar.style.width=`${pct}%`;
+            if(pct > 50) progressBar.style.background='linear-gradient(90deg,var(--theme-primary),#7c3aed)';
+            else if(pct > 20) progressBar.style.background='linear-gradient(90deg,#f59e0b,#ef4444)';
+            else progressBar.style.background='#ef4444';
+        }
+    }
+
+    // ── Guess logic (with 9101 hacker mode toggle) ──
+    if(guessBtn) guessBtn.addEventListener('click', originalGuessBtnHandler);
+
+    // ── Message display with animation + color ──
+    function triggerHintUpdate(msg, type='hint') {
+        if(!messageDisplay) return;
+        messageDisplay.innerText = msg;
+        messageDisplay.className = "font-black text-sm tracking-wide text-center w-full msg-animate";
+        // Color by type
+        const colors = {
+            hint:     'linear-gradient(90deg,#facc15 0%,#fff 40%,#facc15 60%,#f97316 100%)',
+            win:      'linear-gradient(90deg,#34d399 0%,#fff 40%,#6ee7b7 100%)',
+            error:    'linear-gradient(90deg,#f87171 0%,#fca5a5 100%)',
+            gameover: 'linear-gradient(90deg,#f87171 0%,#ef4444 50%,#dc2626 100%)'
+        };
+        if(colors[type]) {
+            messageDisplay.style.backgroundImage = colors[type];
+            messageDisplay.style.backgroundSize = '200% auto';
+            messageDisplay.style.webkitBackgroundClip = 'text';
+            messageDisplay.style.webkitTextFillColor = 'transparent';
+            // 'hint' type (less/more) gets an extra wiggle so it stands out
+            const animValue = (type === 'hint')
+                ? 'msgWiggle 0.55s cubic-bezier(.36,.07,.19,.97) forwards, shimmer 1.8s linear infinite'
+                : 'msgSlideIn 0.35s cubic-bezier(.22,1,.36,1) forwards, shimmer 1.8s linear infinite';
+            // Restart animation even if same type repeats
+            messageDisplay.style.animation = 'none';
+            void messageDisplay.offsetWidth;
+            messageDisplay.style.animation = animValue;
+        }
+    }
+
+    // ── Save/Update Score (BUG FIX: .docs[0]) ──
+    async function saveOrUpdateScore(scoreCalculated) {
+        try {
+            const cleanUsername = activeUsername.trim().toLowerCase();
+            const currentLevel  = selectedLevel.trim();
+            const currentNewScore = Number(scoreCalculated);
+            const lbRef = collection(db,"leaderboard");
+            const q = query(lbRef, where("username","==",cleanUsername), where("level","==",currentLevel));
+            const qs = await getDocs(q);
+
+            if(!qs.empty) {
+                const existingDoc = qs.docs[0];          // ✅ BUG FIX
+                const oldScore = Number(existingDoc.data().score);
+                if(currentLevel==="Easy"||currentLevel==="Hard") {
+                    if(currentNewScore < oldScore) {
+                        await updateDoc(doc(db,"leaderboard",existingDoc.id), { score:currentNewScore, avatar:activeUserAvatar, timestamp:new Date().getTime() });
+                    }
+                } else {
+                    await updateDoc(doc(db,"leaderboard",existingDoc.id), { score:oldScore+1, avatar:activeUserAvatar, timestamp:new Date().getTime() });
+                }
+            } else {
+                await addDoc(lbRef, { username:cleanUsername, avatar:activeUserAvatar, score:currentNewScore, level:currentLevel, timestamp:new Date().getTime() });
+            }
+            const el=document.getElementById(`tab-${currentLevel.toLowerCase()}`);
+            switchLeaderboardTab(currentLevel, el);
+            setTimeout(startNewLevel, 2500);
+        } catch(e) { console.error("Score save error:", e); }
+    }
+
+    // ── Load leaderboard ──
+    async function loadLeaderboard(level) {
+        try {
+            leaderboardBody.innerHTML=`<tr><td colspan="3" class="text-center py-4 text-slate-600 text-xs"><i class="fas fa-spinner fa-spin mr-1"></i> Loading...</td></tr>`;
+            const qs = await getDocs(collection(db,"leaderboard")); let records=[];
+            qs.forEach(d => { const data=d.data(); if(data.level===level) records.push(data); });
+            if(level==="Easy"||level==="Hard") records.sort((a,b)=>Number(a.score)-Number(b.score));
+            else records.sort((a,b)=>Number(b.score)-Number(a.score));
+            let unique=[]; let seen=new Set();
+            for(let r of records){ if(!seen.has(r.username)){ seen.add(r.username); unique.push(r); } }
+            leaderboardBody.innerHTML="";
+            const top5=unique.slice(0,5);
+            const userQs=await getDocs(collection(db,"users")); let avatarMap={};
+            userQs.forEach(u=>{ avatarMap[u.data().username]=u.data().avatar; });
+            const medals=["🥇","🥈","🥉","4","5"];
+            const rowCls=["lb-row-gold","lb-row-silver","lb-row-bronze","",""];
+            top5.forEach((data,i)=>{
+                const rank=i+1;
+                const scoreVal=(level==="Easy"||level==="Hard")
+                    ? (currentLang==="bn" ? `${data.score} বার` : `${data.score} Turns`)
+                    : (currentLang==="bn" ? `${data.score} বার সফল` : `${data.score} Cleared`);
+                const av=avatarMap[data.username]||data.avatar||"https://api.dicebear.com/7.x/bottts/svg?seed=default";
+                const isSelf = data.username === activeUsername;
+                const trClass=isSelf ? 'lb-self' : rowCls[i];
+                leaderboardBody.innerHTML+=`
+                <tr class="${trClass} transition">
+                    <td class="px-3 py-2 font-black text-sm">${rank<=3?medals[i]:`<span class="text-slate-500 text-xs">${rank}</span>`}</td>
+                    <td class="px-3 py-2">
+                        <div class="flex items-center gap-2">
+                            <img src="${av}" class="w-6 h-6 rounded-full bg-slate-900 object-cover" style="border:1px solid rgba(6,182,212,0.25);">
+                            <span class="font-bold text-white truncate max-w-[110px] text-xs ${isSelf?'':''}">@${data.username}${isSelf?' <span style="color:var(--theme-primary);font-size:9px;">▶ YOU</span>':''}</span>
+                        </div>
+                    </td>
+                    <td class="px-3 py-2 text-right text-xs font-black text-emerald-400">${scoreVal}</td>
+                </tr>`;
+            });
+            if(unique.length===0) leaderboardBody.innerHTML=`<tr><td colspan="3" class="text-center py-5 text-slate-600 text-xs">${currentLang==='bn'?'কোনো ডাটা পাওয়া যায়নি':'No entries found'}</td></tr>`;
+        } catch(err) { console.error(err); }
+    }
+
+    // ── Save Win Streak (Extreme mode only, best streak ever) ──
+    async function saveStreak(currentStreak) {
+        try {
+            const cleanUsername = activeUsername.trim().toLowerCase();
+            const streakRef = collection(db,"streaks");
+            const q = query(streakRef, where("username","==",cleanUsername), where("level","==","Extreme"));
+            const qs = await getDocs(q);
+            if(!qs.empty) {
+                const existingDoc = qs.docs[0];
+                const oldStreak = Number(existingDoc.data().streak) || 0;
+                if(currentStreak > oldStreak) {
+                    await updateDoc(doc(db,"streaks",existingDoc.id), { streak:currentStreak, avatar:activeUserAvatar, timestamp:new Date().getTime() });
+                }
+            } else {
+                await addDoc(streakRef, { username:cleanUsername, avatar:activeUserAvatar, streak:currentStreak, level:"Extreme", timestamp:new Date().getTime() });
+            }
+            if(viewLeaderboardLevel === "Extreme" && leaderboardSubMode === 'streak') loadStreakLeaderboard();
+        } catch(e) { console.error("Streak save error:", e); }
+    }
+
+    // ── Load Win Streak leaderboard (Extreme only) ──
+    async function loadStreakLeaderboard() {
+        try {
+            leaderboardBody.innerHTML=`<tr><td colspan="3" class="text-center py-4 text-slate-600 text-xs"><i class="fas fa-spinner fa-spin mr-1"></i> Loading...</td></tr>`;
+            const qs = await getDocs(collection(db,"streaks")); let records=[];
+            qs.forEach(d => { const data=d.data(); if(data.level==="Extreme") records.push(data); });
+            records.sort((a,b)=>Number(b.streak)-Number(a.streak));
+            let unique=[]; let seen=new Set();
+            for(let r of records){ if(!seen.has(r.username)){ seen.add(r.username); unique.push(r); } }
+            leaderboardBody.innerHTML="";
+            const top5=unique.slice(0,5);
+            const userQs=await getDocs(collection(db,"users")); let avatarMap={};
+            userQs.forEach(u=>{ avatarMap[u.data().username]=u.data().avatar; });
+            const medals=["🥇","🥈","🥉","4","5"];
+            const rowCls=["lb-row-gold","lb-row-silver","lb-row-bronze","",""];
+            top5.forEach((data,i)=>{
+                const rank=i+1;
+                const streakVal = langData[currentLang].streakRowText(data.streak);
+                const av=avatarMap[data.username]||data.avatar||"https://api.dicebear.com/7.x/bottts/svg?seed=default";
+                const isSelf = data.username === activeUsername;
+                const trClass=isSelf ? 'lb-self' : rowCls[i];
+                leaderboardBody.innerHTML+=`
+                <tr class="${trClass} transition">
+                    <td class="px-3 py-2 font-black text-sm">${rank<=3?medals[i]:`<span class="text-slate-500 text-xs">${rank}</span>`}</td>
+                    <td class="px-3 py-2">
+                        <div class="flex items-center gap-2">
+                            <img src="${av}" class="w-6 h-6 rounded-full bg-slate-900 object-cover" style="border:1px solid rgba(6,182,212,0.25);">
+                            <span class="font-bold text-white truncate max-w-[110px] text-xs">@${data.username}${isSelf?' <span style="color:var(--theme-primary);font-size:9px;">▶ YOU</span>':''}</span>
+                        </div>
+                    </td>
+                    <td class="px-3 py-2 text-right text-xs font-black" style="color:#f97316;">🔥 ${streakVal}</td>
+                </tr>`;
+            });
+            if(unique.length===0) leaderboardBody.innerHTML=`<tr><td colspan="3" class="text-center py-5 text-slate-600 text-xs">${langData[currentLang].noStreakData}</td></tr>`;
+        } catch(err) { console.error(err); }
+    }
+
+    // ── Init ──
+    try {
+        const encodedText=encodeURIComponent("হ্যালো ডেভেলপার, আমি আপনার Ultimate Guessing Game নিয়ে ফিডব্যাক দিতে চাই।");
+        const waLink=document.getElementById('whatsapp-link'); if(waLink) waLink.href=`https://api.whatsapp.com/send?phone=8801886033553&text=${encodedText}`;
+        switchLanguage('bn');
+        applyThemeCSSVars('cyan');
+        loadLeaderboard('Easy');
+        checkPersistentSession();
+    } catch(e) { console.log("Boot init error:", e); }
+</script>
+</body>
+</html>
